@@ -47,7 +47,7 @@ AI 助手最大的毛病是**会忘**：上下文一压缩、会话一换，昨�
 
 ### 技能已独立成仓
 
-技能不再放在本仓库，统一移到 **[dsh-skills](https://github.com/bendanxiaogou520/dsh-skills)** —— 那里有 8 个技能，本仓原来的这两份也在其中（`android-webview-app`、`dsh-plugin-recovery`）。
+技能不再放在本仓库，统一移到 **[dsh-skills](../dsh-skills)** —— 那里有 8 个技能，本仓原来的这两份也在其中（`android-webview-app`、`dsh-plugin-recovery`）。
 
 本仓库只保留三个脚本。
 
@@ -116,7 +116,7 @@ The hard problem isn't writing code — it's **memory**. Compress the context or
 
 ### Skills moved
 
-The skills now live in **[dsh-skills](https://github.com/bendanxiaogou520/dsh-skills)** — 8 skills, including the two formerly kept here (`android-webview-app`, `dsh-plugin-recovery`).
+The skills now live in **[dsh-skills](../dsh-skills)** — 8 skills, including the two formerly kept here (`android-webview-app`, `dsh-plugin-recovery`).
 
 This repo keeps only the three scripts.
 
