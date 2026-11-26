@@ -45,19 +45,17 @@ AI 助手最大的毛病是**会忘**：上下文一压缩、会话一换，昨�
 >
 > **教训：任何「什么都没发生」的判断，都要先确认判断本身没失败。**
 
-### 两个技能
+### 技能已独立成仓
 
-`skills/` 下是两份可直接喂给 AI 助手的 `SKILL.md`：
+技能不再放在本仓库，统一移到 **[dsh-skills](https://github.com/bendanxiaogou520/dsh-skills)** —— 那里有 8 个技能，本仓原来的这两份也在其中（`android-webview-app`、`dsh-plugin-recovery`）。
 
-- **`dsh-plugin-recovery`** — DSH 插件突然从设置里消失怎么救：根因是插件市场为保启动删掉了双声明，从 `.dsh-market/log.ndjson` 账本找回清单，一键恢复，再验证。
-- **`android-webview-app`** — 把一个 HTML 单页做成安卓 APK 的完整流程：Gradle 构建、签名发版、`file://` 路由坑、长按去浏览器感、自适应图标、热更新。
+本仓库只保留三个脚本。
 
 ### 用法
 
 ```bash
 # 放进你的工作空间
 cp scripts/* <workspace>/tools/
-cp -r skills/* ~/.dsh/skills/
 
 python tools/check_memory.py
 python tools/check_pages.py --fix
@@ -116,16 +114,16 @@ The hard problem isn't writing code — it's **memory**. Compress the context or
 > Now it checks the upstream explicitly and sets it when missing.
 > **Lesson: any "nothing happened" verdict has to confirm that the check itself didn't fail.**
 
-### The skills
+### Skills moved
 
-- **`dsh-plugin-recovery`** — recovering DSH plugins that vanish from settings after a failed market update.
-- **`android-webview-app`** — turning a single HTML page into a signed Android APK, including the `file://` routing traps.
+The skills now live in **[dsh-skills](https://github.com/bendanxiaogou520/dsh-skills)** — 8 skills, including the two formerly kept here (`android-webview-app`, `dsh-plugin-recovery`).
+
+This repo keeps only the three scripts.
 
 ### Usage
 
 ```bash
 cp scripts/* <workspace>/tools/
-cp -r skills/* ~/.dsh/skills/
 
 python tools/check_memory.py
 python tools/check_pages.py --fix
