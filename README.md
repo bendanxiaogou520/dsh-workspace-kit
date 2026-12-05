@@ -44,6 +44,12 @@ AI 助手最大的毛病是**会忘**：上下文一压缩、会话一换，昨�
 > 现在的版本会显式检查上游：没有就自动 `--set-upstream-to`，实在不行就明确报错让你 `git push -u`。
 >
 > **教训：任何「什么都没发生」的判断，都要先确认判断本身没失败。**
+>
+> 同一类问题还有两个，都在 2026-11-26 修掉：
+>
+> **① 远程校验没走代理。** 推送走的是探测到的代理，推完的确认却直连 `git ls-remote`。直连取不到结果 → 确认行被静默跳过 → **推送明明成功了，看起来却像失败**。现在复用同一个代理。
+>
+> **② 索引表只认 3 列。** `check_memory.py` 读索引条数时写死了「第 3 格必须是数字」，遇到两列表格（`| 项目 | 30 |`）会**静默跳过整行** —— 检查看起来在跑，实际上一个数都没核对。**这种「假检查」比没有检查更危险**，因为它给了虚假的安心。现在 2 列和 3 列都认。
 
 ### 技能已独立成仓
 
@@ -113,6 +119,12 @@ The hard problem isn't writing code — it's **memory**. Compress the context or
 >
 > Now it checks the upstream explicitly and sets it when missing.
 > **Lesson: any "nothing happened" verdict has to confirm that the check itself didn't fail.**
+>
+> Two more of the same family, both fixed on 2026-11-26:
+>
+> **1. The remote check bypassed the proxy.** The push went through the detected proxy, but the confirmation afterwards called `git ls-remote` directly. Direct connections returned nothing, the confirmation line was silently skipped, and **a successful push looked like a failure**. It now reuses the same proxy.
+>
+> **2. The index parser only accepted three columns.** `check_memory.py` hard-coded "the third cell must be a number", so a two-column table (`| Items | 30 |`) was **skipped silently** — the check appeared to run while verifying nothing. **A fake check is worse than no check**, because it buys false confidence. Both shapes are accepted now.
 
 ### Skills moved
 
