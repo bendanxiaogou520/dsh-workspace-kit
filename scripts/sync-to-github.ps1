@@ -138,7 +138,14 @@ if (-not $pushed) {
     exit 2
 }
 
-$remote = (git ls-remote origin "refs/heads/$branch" 2>$null)
+# 2026-11-26: this check used to run without the proxy. Direct connections often
+#   returned nothing, so the confirmation line was silently skipped - push succeeded
+#   but verification looked failed. Now reuse $proxy found above (direct if none).
+if ($proxy) {
+    $remote = (git -c "http.proxy=$proxy" -c "https.proxy=$proxy" ls-remote origin "refs/heads/$branch" 2>$null)
+} else {
+    $remote = (git ls-remote origin "refs/heads/$branch" 2>$null)
+}
 if ($remote) {
     $remoteSha = ($remote -split '\s+')[0]
     $localSha = (git rev-parse HEAD)
