@@ -94,14 +94,27 @@ def parse_memory(text):
 
 
 def parse_index(text):
-    """从顶部索引表读出声称的条数。"""
+    """从顶部索引表读出声称的条数。
+
+    ★ 2026-11-26：原来写死「必须 3 列 + cells[2] 是数字」，遇到 2 列表格
+      （| 项目 | 30 |）会静默跳过整行 → 检查看起来在跑，实际什么都没查。
+      这类「假检查」比没有检查更危险。现在同时接受 2 列和 3 列：
+        | 项目 | 一条线一行 | 30 |   → 取 cells[2]
+        | 项目 | 30 |                 → 取 cells[1]
+      两列都试，谁先命中数字就用谁。
+    """
     claimed = {}
     for ln in text.split("\n"):
         if not ln.startswith("|"):
             continue
         cells = [c.strip() for c in ln.strip().strip("|").split("|")]
-        if len(cells) >= 3 and cells[0] in SECTIONS and cells[2].isdigit():
-            claimed[cells[0]] = int(cells[2])
+        if not cells or cells[0] not in SECTIONS:
+            continue
+        # 3 列取第 3 格；2 列取第 2 格。数字格即为声称条数。
+        for idx in (2, 1):
+            if len(cells) > idx and cells[idx].isdigit():
+                claimed[cells[0]] = int(cells[idx])
+                break
     return claimed
 
 
