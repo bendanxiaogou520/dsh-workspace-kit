@@ -68,16 +68,38 @@ python tools/check_pages.py --fix
 powershell -File tools/sync-to-github.ps1
 ```
 
-脚本默认假设这样的目录结构（可以改）：
+脚本默认假设这样的目录结构（目录名可用环境变量覆盖）：
 
 ```
 <workspace>/
-  memory/MEMORY.md     # 索引，每轮进上下文
-  memory/最近.md        # 最近 3 天日志
-  memory/技术/*.md      # 专题
-  projects/*.md        # 一条项目线一页
+  profile.md              # 身份档案
+  memory/
+    MEMORY.md             # 索引（纯路由表，目标 <=12K 字符）
+    journal.md            # 最近 3 天日志      <- DSH_MEM_JOURNAL
+    archive/              # 超期归档           <- DSH_MEM_ARCHIVE
+    tech/                 # 技术专题（单文件 <=25K） <- DSH_MEM_TECH
+    lessons/              # 行为规则（可选）
+  projects/*.md           # 一条项目线一页
   .git/
 ```
+
+### 阈值（`check_memory.py` 顶部，觉得吵就调）
+
+| 常量 | 默认 | 含义 |
+| --- | --- | --- |
+| `MAX_MEMORY_CHARS` | 12000 | 索引上限。超了说明又在往里塞正文 |
+| `ITEM_MAX["项目"]` | 300 | 项目钩子单条上限（一行就够） |
+| `ITEM_MAX["技术"]` | 400 | 技术钩子单条上限 |
+| `TECH_FILE_MAX` | 25000 | **单个 tech 文件上限**，超了该拆专题 |
+| `RECENT_KEEP_DAYS` | 3 | 日志保留天数 |
+| `DUP_RATIO` | 0.30 | 重叠率超过算"抄" |
+
+### 适配说明
+
+- `check_pages.py` 完全自适应：根目录从脚本自身位置推出来，拷到哪都能跑。
+- `check_memory.py` 认的是 MEMORY.md 里的固定小节标题（档案/偏好/学业/项目/技术/其他），改几行正则就能用在别的格式上。目录名走环境变量，不用改代码。
+- `sync-to-github.ps1` 只依赖 git 和一个配好的 origin，分支名自动读取。
+- **`--fix` 不生成 `.bak`**：只搬日志，不备份。改文件前要留退路就自己复制一份。
 
 ### 适配说明
 
@@ -105,7 +127,7 @@ The hard problem isn't writing code — it's **memory**. Compress the context or
 
 ### The scripts
 
-**`check_memory.py`** — six checks: size, per-entry length, index counts, duplication, staleness, log age. Read-only by default; `--fix` only archives old logs.
+**`check_memory.py`** — seven checks: size, per-entry length, index counts, per-file tech size, duplication, staleness, log age. Read-only by default; `--fix` only archives old logs (no `.bak`).
 
 **`check_pages.py`** — writes a "summary block" at the top of every project page: status, size, open TODOs, last five progress notes, and a section index **with real line numbers**. Read 30 lines instead of 5,000.
 

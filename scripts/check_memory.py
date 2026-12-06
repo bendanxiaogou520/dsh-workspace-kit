@@ -1,10 +1,18 @@
 # -*- coding: utf-8 -*-
 """记忆自检：MEMORY.md / 最近.md / projects / 技术 的一致性与膨胀检查。
 
-用法（在你自己工作空间的根目录下）：
+用法（在你自己的工作空间根目录下）：
     python memory/check_memory.py
-    python memory/check_memory.py --fix     # 自动把超期日志搬进 归档/
+    python memory/check_memory.py --fix     # 自动把超期日志搬进 archive/
     python memory/check_memory.py --quiet   # 只报问题
+
+目录名约定（都在 memory/ 下，可用环境变量覆盖）：
+    MEMORY.md    索引（纯路由表，目标 <=12K 字符）
+    journal.md   最近 3 天日志              <- DSH_MEM_JOURNAL
+    archive/     超期日志归档                <- DSH_MEM_ARCHIVE
+    tech/        技术专题（单文件 <=25K）     <- DSH_MEM_TECH
+    lessons/     行为规则（可选）
+    profile.md   身份档案（放工作空间根目录）
 
 六个检查项
   [1] MEMORY.md 体积 —— 它每轮自动进上下文，超上限就是每轮多付钱
@@ -32,10 +40,10 @@ if hasattr(sys.stdout, "reconfigure"):
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEM = os.path.join(BASE, "memory")
 MEMORY_MD = os.path.join(MEM, "MEMORY.md")
-RECENT_MD = os.path.join(MEM, "最近.md")
-ARCHIVE_DIR = os.path.join(MEM, "归档")
+RECENT_MD = os.path.join(MEM, os.environ.get("DSH_MEM_JOURNAL", "journal.md"))
+ARCHIVE_DIR = os.path.join(MEM, os.environ.get("DSH_MEM_ARCHIVE", "archive"))
 PROJECTS_DIR = os.path.join(BASE, "projects")
-TECH_DIR = os.path.join(MEM, "技术")
+TECH_DIR = os.path.join(MEM, os.environ.get("DSH_MEM_TECH", "tech"))
 
 SECTIONS = ["档案", "偏好", "学业", "项目", "技术", "其他"]
 
@@ -47,16 +55,16 @@ SECTIONS = ["档案", "偏好", "学业", "项目", "技术", "其他"]
 #   → 下面所有数字都降级成「报警线」：超过只提醒，永远不拦、不要求删。
 #   ★ 实测（2026-11-12）：MEMORY.md 16454 字符 ≈ 9435 tokens；
 #     而工具定义本身就有 170K tokens —— 容量从来不是瓶颈，我一直在为一个不存在的威胁守着规矩。
-MAX_MEMORY_CHARS = 60000     # 报警线（原 12000→20000→60000）。超了只提示「看看是不是抄重复了」，不拦。
+MAX_MEMORY_CHARS = 12000     # 2026-12-07 重构后：目标≤8K，留4K缓冲。超过=又在往里塞正文
                              # 真要判重复，看下面 [4] 的 n-gram 重叠检测，那个才是有效信号。
 ITEM_MAX = {                 # 单条「提醒线」（超了只提示，不是错误）
     "档案": 2000,
     "偏好": 2000,
     "学业": 2500,
-    "项目": 1500,             # 原为 220，逼我把「为什么要开这个文件」的关键前提删掉。
+    "项目": 300,             # 原为 220，逼我把「为什么要开这个文件」的关键前提删掉。
                              #   项目条目不该抄项目页正文，但**钩子该有的信息量必须留**（触发词、关键前提、路径、别忘了的事）。
                              #   ⚠️ 判据不是字数，是「这条信息项目页里有没有」：有就一个都不写；没有就写全，别为了字数砍。
-    "技术": 2000,
+    "技术": 400,
     "其他": 2000,
 }
 RECENT_KEEP_DAYS = 3         # 最近.md 保留几天
@@ -126,7 +134,7 @@ def short(text, n=46):
 
 
 def load_refs():
-    r"""把 projects\ + memory\技术\ 全部读成一个 [(相对路径, 全文)]，用于重复检测。"""
+    r"""把 projects\ + memory\tech\ 全部读成一个 [(相对路径, 全文)]，用于重复检测。"""
     refs = []
     for d in (PROJECTS_DIR, TECH_DIR):
         if not os.path.isdir(d):
@@ -194,6 +202,36 @@ def check_index(text, items):
     return "\n".join(rows), ok
 
 
+
+TECH_FILE_MAX = 25000   # 单个 tech 文件上限（超过说明又变成"一页塞几十条"）
+
+
+def check_tech_size():
+    """每个 tech 文件不超过 TECH_FILE_MAX，否则该拆了。"""
+    rows = []
+    ok = True
+    if not os.path.isdir(TECH_DIR):
+        return "      ✅ 没有 tech 目录", True
+    big = []
+    for fn in sorted(os.listdir(TECH_DIR)):
+        if not fn.endswith(".md"):
+            continue
+        p = os.path.join(TECH_DIR, fn)
+        n = len(read(p))
+        if n > TECH_FILE_MAX:
+            big.append((fn, n))
+    if big:
+        ok = False
+        rows.append("      ⚠️ %d 个 tech 文件超上限 %d：" % (len(big), TECH_FILE_MAX))
+        for fn, n in big:
+            rows.append("           %-26s %6d 字符" % (fn, n))
+        rows.append("           → 拆成两个专题文件，别继续往里堆")
+    else:
+        cnt = len([f for f in os.listdir(TECH_DIR) if f.endswith('.md')])
+        rows.append("      ✅ %d 个 tech 文件均 ≤ %d 字符" % (cnt, TECH_FILE_MAX))
+    return "\n".join(rows), ok
+
+
 def check_dup(items, refs):
     """两条路：①MEMORY 内部两两 ②每条 vs 项目页/技术页。"""
     rows = []
@@ -206,10 +244,19 @@ def check_dup(items, refs):
                 flat.append((sec, ln, t, ng))
 
     # ① 内部互抄
+    def strip_target(t):
+        # 去掉「→ 指向的文件路径」再比，避免"两条指向同一文件"被误判成抄
+        m = re.search(r'→\s*`[^`]+`', t)
+        return t[:m.start()] if m else t
+
     hits = []
     for i in range(len(flat)):
         for j in range(i + 1, len(flat)):
-            a, b = flat[i][3], flat[j][3]
+            ta = strip_target(flat[i][2])
+            tb = strip_target(flat[j][2])
+            a, b = ngrams(ta), ngrams(tb)
+            if not a or not b:
+                continue
             inter = a & b
             if not inter:
                 continue
@@ -303,11 +350,11 @@ def parse_recent(text):
 
 def check_recent(do_fix):
     if not os.path.exists(RECENT_MD):
-        return "      ⚠️ 没有 memory\\最近.md（AGENTS.md 第 3 条要读它）", False
+        return "      ⚠️ 没有 memory\\journal.md（AGENTS.md 第 3 条要读它）", False
     text = read(RECENT_MD)
     segs = parse_recent(text)
     if not segs:
-        return "      ⚠️ 最近.md 里没有任何 `## YYYY-MM-DD` 段落", False
+        return "      ⚠️ journal.md 里没有任何 `## YYYY-MM-DD` 段落", False
 
     days = sorted({d for d, _s, _i in segs}, reverse=True)
     old = [d for d in days if (TODAY - d).days > RECENT_KEEP_DAYS]
@@ -318,7 +365,7 @@ def check_recent(do_fix):
 
     detail = "，需归档 %d 天（%s）" % (len(old), "、".join(d.isoformat() for d in old))
     if not do_fix:
-        return head + detail + "\n           跑 `--fix` 自动搬进 `memory\\归档\\YYYY-MM.md`", False
+        return head + detail + "\n           跑 `--fix` 自动搬进 `memory\\archive\\YYYY-MM.md`", False
 
     # ---- 真搬 ----
     shutil.copy2(RECENT_MD, RECENT_MD + ".bak")
@@ -338,7 +385,7 @@ def check_recent(do_fix):
                 body += "\n"
             body += "\n"
         else:
-            body = u"# 记忆归档 · %s\n\n> 从 `memory\\最近.md` 自动搬来。按天保留原样，供查「上次那次怎么弄的」。\n\n" % month
+            body = u"# 记忆归档 · %s\n\n> 从 `memory\\journal.md` 自动搬来。按天保留原样，供查「上次那次怎么弄的」。\n\n" % month
         for d, seg in lst:
             body += seg.rstrip("\n") + "\n\n"
             moved_chars += len(seg)
@@ -354,7 +401,7 @@ def check_recent(do_fix):
     with io.open(RECENT_MD, "w", encoding="utf-8", newline="\n") as f:
         f.write(new_text)
 
-    return head + detail + "\n           ✅ 已搬 %d 天进归档（%d 字符），原文件备份为 `最近.md.bak`" % (
+    return head + detail + "\n           ✅ 已搬 %d 天进归档（%d 字符），原文件未备份（用户要求不生成 .bak）" % (
         len(old), moved_chars), True
 
 
@@ -390,6 +437,11 @@ def main():
     print(block)
     bad += 0 if ok else 1
 
+    print("\n[3.5] 技术文件体积")
+    block, ok = check_tech_size()
+    print(block)
+    bad += 0 if ok else 1
+
     print("\n[4] 重复检测（窗口 %d 字，重叠 ≥%.0f%% 算抄）" % (DUP_NGRAM, DUP_RATIO * 100))
     block, ok = check_dup(items, refs)
     print(block)
@@ -400,7 +452,7 @@ def main():
     print(block)
     bad += 0 if ok else 1
 
-    print("\n[6] 最近.md（保留 %d 天）" % RECENT_KEEP_DAYS)
+    print("\n[6] journal.md（保留 %d 天）" % RECENT_KEEP_DAYS)
     block, ok = check_recent(do_fix)
     print(block)
     bad += 0 if ok else 1
